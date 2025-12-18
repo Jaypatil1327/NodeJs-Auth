@@ -1,0 +1,5 @@
+NodeMailer : 
+    1.Create a Transport using and SMTP or server communications support , 
+    2.Compose mail 
+    3.Send mail by Transport.send() 
+    
