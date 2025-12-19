@@ -1,11 +1,24 @@
 import { number, string, success, ZodError } from "zod";
-import { hashPassword } from "../../libs/hash_password";
+import { deCrypt, hashPassword } from "../../libs/hash_password";
 import User from "../../models/userModel";
 import { registerSchema } from "./auth.schema";
 import getUrl from "../../libs/email_url_token";
 import { Request, Response } from "express";
 import jwt from "jsonwebtoken";
 import { sendMail } from "../../libs/send_mails";
+
+const html = (username: string, urlToken: string) => `
+  <div style="font-family:Arial; padding:20px;">
+    <h2>Welcome, ${username}! 🎉</h2>
+    <p>Thanks for signing up. Please verify your email to continue.</p>
+    <a href="${urlToken}" 
+       style="background:#4f46e5;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none;">
+       Verify Email
+    </a>
+    <p style="margin-top:12px;">Or open this link:</p>
+    <p>${urlToken}</p>
+  </div>
+`;
 
 const registerUser = async (req: Request, res: Response) => {
   try {
@@ -41,10 +54,7 @@ const registerUser = async (req: Request, res: Response) => {
         await sendMail(
           newlyCreateUser.email,
           "verify email",
-          `
-            <h3>Welcome to our application mr/mrs ${newlyCreateUser.name}</h3>
-            <a href="${urlToken}">Click to Verify mail</a>
-          `
+          html(newlyCreateUser.name, urlToken)
         );
         res.status(201).json({
           success: true,
@@ -70,6 +80,34 @@ const registerUser = async (req: Request, res: Response) => {
         message: "unknown error occurred",
       });
     }
+  }
+};
+
+const loginUser = async (req: Request, res: Response) => {
+  try {
+    const { email, password } = req.body;
+
+    const isUserPresent = await User.findOne({ email });
+    if (isUserPresent) {
+      const isPassCorrect = deCrypt(password, isUserPresent.password);
+      if (!isPassCorrect) {
+        res.status(404).json({
+          success: false,
+          message: "incorrect password try again later",
+        });
+      } else {
+      }
+    } else {
+      res.status(404).json({
+        success: false,
+        message: "incorrect email / invalid formate! try again later",
+      });
+    }
+  } catch (error) {
+    res.status(404).json({
+      success: false,
+      message: error instanceof Error ? error.message : "internal serve error",
+    });
   }
 };
 
