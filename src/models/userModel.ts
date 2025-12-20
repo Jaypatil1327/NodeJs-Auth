@@ -37,7 +37,7 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: undefined,
     },
-    version: {
+    tokenVersion: {
       type: Number,
       default: 0,
     },

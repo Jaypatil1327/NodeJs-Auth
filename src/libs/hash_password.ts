@@ -6,7 +6,7 @@ export async function hashPassword(str: string) {
   return hashPassword;
 }
 
-export async function deCrypt(pass: string, hashedStr: string) {
+export async function deCryptPassword(pass: string, hashedStr: string) {
   const verifyPass = await bcrypt.compare(pass, hashedStr);
   return verifyPass;
 }

@@ -2,7 +2,7 @@ import { connectDB } from "./config/db";
 import cookieParser from "cookie-parser";
 import express, { json } from "express";
 import dotenv from "dotenv";
-import userRouter from "./router/userRouter";
+import authRouter from "./router/authRouter";
 
 dotenv.config();
 connectDB();
@@ -11,5 +11,5 @@ const app = express();
 app.use(express.json());
 app.use(cookieParser());
 
-app.use("/api", userRouter);
+app.use("/auth", authRouter);
 export default app;

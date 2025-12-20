@@ -1,11 +1,12 @@
 import { number, string, success, ZodError } from "zod";
-import { deCrypt, hashPassword } from "../../libs/hash_password";
+import { deCryptPassword, hashPassword } from "../../libs/hash_password";
 import User from "../../models/userModel";
-import { registerSchema } from "./auth.schema";
+import { loginSchema, registerSchema } from "./auth.schema";
 import getUrl from "../../libs/email_url_token";
 import { Request, Response } from "express";
 import jwt from "jsonwebtoken";
 import { sendMail } from "../../libs/send_mails";
+import { createAccessToken, createRefreshToken } from "../../libs/token";
 
 const html = (username: string, urlToken: string) => `
   <div style="font-family:Arial; padding:20px;">
@@ -85,30 +86,70 @@ const registerUser = async (req: Request, res: Response) => {
 
 const loginUser = async (req: Request, res: Response) => {
   try {
-    const { email, password } = req.body;
-
-    const isUserPresent = await User.findOne({ email });
-    if (isUserPresent) {
-      const isPassCorrect = deCrypt(password, isUserPresent.password);
-      if (!isPassCorrect) {
-        res.status(404).json({
-          success: false,
-          message: "incorrect password try again later",
-        });
-      } else {
-      }
-    } else {
+    const validateData = loginSchema.safeParse(req.body);
+    if (!validateData.success) {
       res.status(404).json({
+        message: validateData.error,
         success: false,
-        message: "incorrect email / invalid formate! try again later",
       });
     }
+
+    const { email, password } = validateData.data!;
+    const isUserExist = await User.findOne({ email });
+    if (!isUserExist) {
+      res.status(404).json({
+        success: false,
+        message: "User does not exist",
+      });
+    }
+
+    const isValidPassword = await deCryptPassword(
+      password,
+      isUserExist.password
+    );
+    if (!isValidPassword) {
+      res.status(404).json({
+        success: false,
+        message: "invalid password",
+      });
+    }
+
+    if (!isUserExist.isEmailVerified) {
+      res.status(403).json({
+        success: false,
+        message: "please verify mail before login",
+      });
+    }
+
+    const getAccessToken = await createAccessToken(
+      isUserExist._id,
+      isUserExist.role,
+      isUserExist.tokenVersion
+    );
+    const getRefreshToken = await createRefreshToken(
+      isUserExist._id,
+      isUserExist.tokenVersion
+    );
+
+    res.cookie("refreshToken", getRefreshToken, {
+      httpOnly: true,
+      sameSite: "lax",
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+
+    res.status(200).json({
+      accessToken: getAccessToken,
+      success: true,
+      id: isUserExist._id,
+      role: isUserExist.role,
+      name: isUserExist.name,
+    });
   } catch (error) {
     res.status(404).json({
       success: false,
-      message: error instanceof Error ? error.message : "internal serve error",
+      message: "internal server error",
     });
   }
 };
 
-export { registerUser };
+export { registerUser, loginUser };

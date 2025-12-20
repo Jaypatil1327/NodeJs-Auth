@@ -18,7 +18,7 @@ export async function sendMail(to: string, subject: string, html: string) {
 
   console.log(host, port, user, pass);
   await transport.sendMail({
-    from: `"Lynn Shields" <${user}>`,
+    from: `"Jayesh Patil" <jaypatil135790@gmail.com>`,
     to,
     subject,
     html,
