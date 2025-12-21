@@ -8,6 +8,10 @@ export async function createAccessToken(
   return jwt.sign(payload, process.env.JWT_ACCESS!, { expiresIn: "30m" });
 }
 
+export const verifyToken = (str: string) => {
+  return jwt.verify(str, process.env.JWT_ACCESS!);
+};
+
 export async function createRefreshToken(userId: string, tokenVersion: number) {
   const payload = { userId, tokenVersion };
   return jwt.sign(payload, process.env.JWT_ACCESS!, {
