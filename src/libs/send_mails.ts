@@ -9,16 +9,15 @@ export async function sendMail(to: string, subject: string, html: string) {
   const transport = nodemailer.createTransport({
     host,
     port,
-    secure: 465 === port ? true : false,
+    secure: false,
     auth: {
       user,
       pass,
     },
   });
 
-  console.log(host, port, user, pass);
   await transport.sendMail({
-    from: `"Jayesh Patil" <jaypatil135790@gmail.com>`,
+    from: '"Jayesh Patil" <no-reply@gmail.com>',
     to,
     subject,
     html,
