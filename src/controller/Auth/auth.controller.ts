@@ -8,6 +8,7 @@ import jwt from "jsonwebtoken";
 import { sendMail } from "../../libs/send_mails";
 import { createAccessToken, createRefreshToken } from "../../libs/token";
 import crypto from "crypto";
+import { authenticator } from "otplib";
 
 const html = (username: string, urlToken: string) => `
     <div style="font-family:Arial; padding:20px;">
@@ -89,7 +90,7 @@ const loginUser = async (req: Request, res: Response) => {
   try {
     const validateData = loginSchema.safeParse(req.body);
     if (!validateData.success) {
-      res.status(404).json({
+      return res.status(404).json({
         message: validateData.error,
         success: false,
       });
@@ -98,7 +99,7 @@ const loginUser = async (req: Request, res: Response) => {
     const { email, password } = validateData.data!;
     const isUserExist = await User.findOne({ email });
     if (!isUserExist) {
-      res.status(404).json({
+      return res.status(404).json({
         success: false,
         message: "User does not exist",
       });
@@ -109,17 +110,39 @@ const loginUser = async (req: Request, res: Response) => {
       isUserExist.password
     );
     if (!isValidPassword) {
-      res.status(404).json({
+      return res.status(404).json({
         success: false,
         message: "invalid password",
       });
     }
 
     if (!isUserExist.isEmailVerified) {
-      res.status(403).json({
+      return res.status(403).json({
         success: false,
         message: "please verify mail before login",
       });
+    }
+
+    if (isUserExist.isTwoFactorAuthEnable) {
+      const code = req.body.code as string;
+      if (!code) {
+        return res.status(401).json({
+          message: "two factor auth is enable so code is required",
+          success: false,
+        });
+      }
+
+      const isCodeValid = authenticator.check(
+        code,
+        isUserExist.twoFactorSecret
+      );
+
+      if (!isCodeValid) {
+        return res.status(404).json({
+          message: "token expired",
+          success: false,
+        });
+      }
     }
 
     const getAccessToken = await createAccessToken(
@@ -132,19 +155,21 @@ const loginUser = async (req: Request, res: Response) => {
       isUserExist.tokenVersion
     );
 
-    res.cookie("refreshToken", getRefreshToken, {
-      httpOnly: true,
-      sameSite: "lax",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
-
-    res.status(200).json({
-      accessToken: getAccessToken,
-      success: true,
-      id: isUserExist._id,
-      role: isUserExist.role,
-      name: isUserExist.name,
-    });
+    return res
+      .cookie("refreshToken", getRefreshToken, {
+        httpOnly: true,
+        sameSite: "lax",
+        maxAge: 7 * 24 * 60 * 60 * 1000,
+      })
+      .status(200)
+      .json({
+        accessToken: getAccessToken,
+        success: true,
+        id: isUserExist._id,
+        role: isUserExist.role,
+        name: isUserExist.name,
+        twoFactorAuth: isUserExist.isTwoFactorAuthEnable,
+      });
   } catch (error) {
     res.status(404).json({
       success: false,
