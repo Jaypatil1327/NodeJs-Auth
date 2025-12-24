@@ -18,6 +18,10 @@ import {
   twoFASetup,
   twoFAVerifyHandler,
 } from "../controller/Authenticator/setupAuth";
+import {
+  getUserDetails,
+  setupGitLogin,
+} from "../controller/GithubAuth/setupgitAuth";
 
 const authRouter = Router();
 
@@ -32,5 +36,7 @@ authRouter.get("/test", startGoogleAuth);
 authRouter.get("/google", AuthorizedUser);
 authRouter.post("/2fa/setup", validateAccessToken, twoFASetup);
 authRouter.post("/2fa/verify", validateAccessToken, twoFAVerifyHandler);
+authRouter.get("/git/login", setupGitLogin);
+authRouter.get("/git/authorized", getUserDetails);
 
 export default authRouter;
